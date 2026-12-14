@@ -1,30 +1,30 @@
-variable "environment" {
+variable "env" {
+  description = "Environment name, used in resource names."
   type        = string
-  description = "Environment name, used to name the network and containers."
   default     = "local"
 }
 
 variable "image_tag" {
+  description = "Tag of the pulse-api image to run."
   type        = string
-  description = "Tag of the pulse-api image to run. Also reported as MODEL_VERSION."
   default     = "0.1.0"
 }
 
-variable "replicas" {
-  type        = number
-  description = "Number of API replicas behind the proxy."
-  default     = 2
-}
-
 variable "proxy_port" {
+  description = "Host port the proxy listens on."
   type        = number
-  description = "Host port the nginx proxy publishes."
   default     = 8090
 }
 
+variable "replicas" {
+  description = "How many API containers to run behind the proxy."
+  type        = number
+  default     = 2
+}
+
 variable "api_key" {
+  description = "Shared API key the service requires on /predict. Pass with -var or TF_VAR_api_key; never commit a real one."
   type        = string
-  description = "API key required on /predict. Laptop default only; override outside local use."
-  default     = "laptop-dev-key"
+  default     = "devkey"
   sensitive   = true
 }

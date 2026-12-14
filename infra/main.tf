@@ -22,13 +22,13 @@ resource "docker_image" "proxy" {
 }
 
 resource "docker_network" "pulse" {
-  name = "pulse-${var.environment}"
+  name = "pulse-${var.env}"
 }
 
 resource "docker_container" "api" {
   count = var.replicas
 
-  name  = "pulse-${var.environment}-api-${count.index + 1}"
+  name  = "pulse-${var.env}-api-${count.index + 1}"
   image = docker_image.api.image_id
 
   env = [
@@ -56,7 +56,7 @@ resource "docker_container" "api" {
 }
 
 resource "docker_container" "proxy" {
-  name  = "pulse-${var.environment}-proxy"
+  name  = "pulse-${var.env}-proxy"
   image = docker_image.proxy.image_id
 
   restart = "always"
