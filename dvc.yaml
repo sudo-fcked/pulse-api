@@ -1,0 +1,7 @@
+stages:
+  train:
+    cmd: python src/train.py --config configs/model.yaml
+    deps:
+      - configs/model.yaml
+    outs:
+      - models/pulse.bin

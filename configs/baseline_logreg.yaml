@@ -1,0 +1,14 @@
+experiment_name: "pulse-baselines"
+model_type: "logistic_regression"
+target: "late"
+solver: "lbfgs"
+C: 1.0
+max_iter: 300
+features:
+  - route_id
+  - direction_id
+  - stop_id
+  - point_type
+  - standard_type
+  - hour
+  - day_of_week
