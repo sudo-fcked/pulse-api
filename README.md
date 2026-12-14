@@ -110,8 +110,8 @@ The round trip is what a client sees; `latency_ms` is encode + forward pass alon
 
 The stack in `infra/` describes both images, the network, `var.replicas`
 API containers with the `api` network alias, and the nginx proxy with
-`proxy/nginx.conf` uploaded. Plans are saved with `-out` and applied
-from the saved plan, so apply executes exactly what was reviewed.
+`proxy/nginx.conf` uploaded. The stack is parameterized by `env`, `image_tag`, `proxy_port`,
+`replicas`, and `api_key`, and outputs the stack URL and replica names.
 
 First plan and apply (Compose stack stopped first; both cannot share
 port 8090):
@@ -225,8 +225,8 @@ Apply complete! Resources: 6 added, 0 changed, 0 destroyed.
 Images stay on the laptop (`keep_locally`); containers and network go.
 State (`terraform.tfstate`), `.terraform/`, and saved plan files are
 gitignored: state and plans can hold the API key in plain text.
-`api_key` is a sensitive variable; no key appears in any `.tf` file or
-the workflow.
+`api_key` is a sensitive variable with the local default `devkey`;
+a real key is passed with `TF_VAR_api_key` and never committed.
 
 CI (`.github/workflows/ci.yml`) runs two jobs on every push and pull
 request: `test` (flake8, pytest against the real checkpoint) and
@@ -235,6 +235,29 @@ placeholder key). Red run (deliberately broken test, plan job skipped):
 https://github.com/sudo-fcked/pulse-api/actions/runs/49163919580
 Green run:
 https://github.com/sudo-fcked/pulse-api/actions/runs/49163618635
+
+### Mobile copy (variables and outputs)
+
+A second copy of the stack for the mobile team, beside the Compose
+stack on 8090, with its own port and key:
+
+```bash
+cd infra
+tofu fmt
+tofu validate
+tofu plan -var env=mobile -var proxy_port=8095
+TF_VAR_api_key=mobile-key tofu apply -var env=mobile -var proxy_port=8095
+tofu output url
+curl -s localhost:8095/health
+```
+
+Plan: 6 to add, 0 to change, 0 to destroy. Apply complete:
+6 added, 0 changed, 0 destroyed. Outputs:
+`url = "http://localhost:8095"`,
+`api_container_names = ["pulse-mobile-api-1", "pulse-mobile-api-2"]`.
+Health returned 200 through the proxy once the replicas finished
+loading the model, and a second plan with the same variables
+reported "No changes. Your infrastructure matches the configuration."
 
 ### Project 1 model results (from `REPORT.md` and `mlflow_runs.csv`)
 
