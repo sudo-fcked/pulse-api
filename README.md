@@ -140,7 +140,7 @@ Apply output:
 $ tofu apply tfplan
 Apply complete! Resources: 6 added, 0 changed, 0 destroyed.
 Outputs:
-api_container_names = [
+api_containers = [
   "pulse-local-api-1",
   "pulse-local-api-2",
 ]
@@ -254,7 +254,7 @@ curl -s localhost:8095/health
 Plan: 6 to add, 0 to change, 0 to destroy. Apply complete:
 6 added, 0 changed, 0 destroyed. Outputs:
 `url = "http://localhost:8095"`,
-`api_container_names = ["pulse-mobile-api-1", "pulse-mobile-api-2"]`.
+`api_containers = ["pulse-mobile-api-1", "pulse-mobile-api-2"]`.
 Health returned 200 through the proxy once the replicas finished
 loading the model, and a second plan with the same variables
 reported "No changes. Your infrastructure matches the configuration."

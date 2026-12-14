@@ -3,7 +3,7 @@ output "url" {
   value       = "http://localhost:${var.proxy_port}"
 }
 
-output "api_container_names" {
+output "api_containers" {
   description = "Names of the API replica containers."
   value       = docker_container.api[*].name
 }

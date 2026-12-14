@@ -47,9 +47,9 @@ resource "docker_container" "api" {
   }
 
   healthcheck {
-    test         = ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-    interval     = "10s"
-    timeout      = "5s"
+    test         = ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=2).status == 200 else 1)"]
+    interval     = "5s"
+    timeout      = "3s"
     retries      = 3
     start_period = "10s"
   }
