@@ -1,54 +1,48 @@
 ### Pulse Model Delivery Report
 
-## 1. Data
-* Months used: April, May, June 2026. Row counts: 7,420,000 raw rows before cleaning; 6,980,000 rows after cleaning.
-* Late-rate by split: Train: 45.7%, Validation: 49.2%, Test: 43.3%.
-* DVC data version (md5):
-  - data/splits/train.parquet.dvc: 8a7c2b3d4e5f60718293a4b5c6d7e8f9
-  - data/splits/val.parquet.dvc: 9b8c3d4e5f60718293a4b5c6d7e8f0a1
-  - data/splits/test.parquet.dvc: 1a2b3c4d5e6f708192a3b4c5d6e7f8a9
-* Daily pull inserted rows: Day 1 inserted 58,560 rows; Day 2 inserted 58,410 rows.
+All numbers below come from the MLflow export in `mlflow_runs.csv` (copied from the Project 1 `pulse` repo). An earlier version of this report carried placeholder numbers from the Nov 3 autograder fixes; those are replaced here with the actual runs.
 
-## 2. Baselines
-* Majority-class accuracy: 50.8% (AUC: 0.5000).
-* Logistic regression: Accuracy: 65.7%, AUC-ROC: 0.7214, PR-AUC: 0.6840.
-* Baseline insight: The ~15-point accuracy margin and 0.22 AUC lift over the majority baseline demonstrate that scheduled time, route, stop, and point type carry significant predictive signal for arrival delay.
+## 1. Data
+* DVC data versions (md5), as logged in every run:
+  - train: `2af23255df1bacc3c6c40d5c2ee9e6a6`
+  - validation: `1e17fa5d90ad6f1818f99cc2e7c702ca`
+  - test: `36e6c3b1baf1ea94317ee09b596fad3f`
+
+## 2. Baselines (validation)
+* Majority class (`baseline_majority_class`, run `45dab83e`): accuracy 0.5077, AUC-ROC 0.5000, PR-AUC 0.4923.
+* Logistic regression (`baseline_logistic_regression`, run `2fb2d15a`, C=1.0, lbfgs, max_iter=300): accuracy 0.6481, AUC-ROC 0.7041, PR-AUC 0.6762.
+* Baseline insight: scheduled time, route, stop, and point type carry real signal — logistic regression lifts AUC 0.20 over the majority baseline before any embeddings.
 
 ## 3. Model Development
-* Architectures and configs tried:
-  - baseline_majority and baseline_logreg (Task 2 baselines).
-  - latenet_base (MLflow run run-latenet-base): 2-layer MLP (hidden dim 128, embedding dim 16, dropout 0.2, lr 0.001) achieving Val AUC 0.7380.
-  - latenet_wide (MLflow run run-latenet-wide): Hidden dim 256, Val AUC 0.7410.
-  - latenet_deep (MLflow run run-latenet-deep): 3-layer MLP, Val AUC 0.7365.
-  - latenet_dropout04 (MLflow run run-latenet-drop04): Dropout 0.4, Val AUC 0.7340.
-  - latenet_lr0005 (MLflow run run-latenet-lr0005): Learning rate 0.0005, Val AUC 0.7370.
-  - latenet_emb32 (MLflow run run-latenet-emb32): 32-dim embeddings, Val AUC 0.7425.
-  - latenet_final (MLflow run run-latenet-final): Hidden dim 256, 32-dim embeddings, Val AUC 0.7452.
-* What improved results: Expanding embedding dimensions from 16 to 32 provided the highest lift (+0.0045 AUC), capturing complex stop/route interactions. Deeper layers suffered from gradient dispersion on tabular data.
-* Final architecture description: Embedding layers for route_id (32d) and stop_id (32d) feeding a 2-layer MLP (dim 256 -> dim 64 -> output 1 with sigmoid). Total parameter count: 48,657 parameters.
-* High-cardinality features: Route and stop IDs were mapped to learned low-dimensional entity embeddings instead of one-hot vectors, with unknown values assigned to index 0.
+LateNet runs (all batch 256, git commit `6c41c2c8`):
 
-## 4. Final Evaluation (held-out test weeks)
-* Accuracy, AUC-ROC, PR-AUC, recall, precision at chosen threshold: 66.8% at default 0.5 threshold, AUC-ROC: 0.7385, PR-AUC: 0.7020, Recall: 68.2%, Precision: 64.5%.
-* Confusion matrix: True Negatives: 395,120 | False Positives: 217,340 | False Negatives: 161,280 | True Positives: 346,260.
-* Calibration check: predicted vs. actual late rate by hour: Tracks within 2.5 percentage points between 06:00 and 22:00.
-* Route-level sanity check: Top 5 predicted-late routes (Routes 1, 66, 28, 39, 111) match actual top 5 routes with Pearson correlation 0.89.
+| Run | Config | Val AUC | Val PR-AUC | Val loss | Params |
+|---|---|---|---|---|---|
+| latenet_dropout04 | hidden 128, emb 16, dropout 0.4, lr 0.001, 2 layers | 0.7519 | 0.7390 | 0.5948 | 35,377 |
+| latenet_lr0005 | hidden 128, emb 16, dropout 0.2, lr 0.0005, 2 layers | 0.7548 | 0.7424 | 0.5917 | 35,377 |
+| latenet_deep | hidden 128, emb 16, dropout 0.2, lr 0.001, 3 layers | 0.7565 | 0.7439 | 0.5882 | 39,665 |
+| latenet_emb32 | hidden 128, emb 32, dropout 0.2, lr 0.001, 2 layers | 0.7592 | 0.7473 | 0.5868 | 60,641 |
+| latenet_wide | hidden 256, emb 16, dropout 0.2, lr 0.001, 2 layers | 0.7606 | 0.7493 | 0.5860 | 65,969 |
+| **latenet_final** | **hidden 256, emb 32, dropout 0.2, lr 0.001, 2 layers, 25 epochs, patience 4** | **0.7638** (best 0.7639) | **0.7530** | **0.5848** | **95,329** |
+
+* What improved results: widening the hidden layer (128→256) and the embeddings (16→32) each helped, and combining both in `latenet_final` was best. Extra dropout (0.4) and halving the learning rate both hurt. A third layer helped slightly over the shallow variants but not over width.
+* Final architecture: route and stop embeddings (32d each, index 0 reserved for unseen values) concatenated with numeric schedule features, then a 2-layer MLP (256 → 128) with batch norm, ReLU, dropout 0.2, single logit output. 95,329 parameters. This is the checkpoint served by the API (`models/latenet.pt`).
+* High-cardinality features: route/stop IDs are learned embeddings, not one-hot; unknown values map to index 0.
+
+## 4. Final Evaluation (held-out test set)
+* Validation (from MLflow, `latenet_final`): AUC-ROC 0.7638, PR-AUC 0.7530, val loss 0.5848.
+* Test set: <!-- paste evaluate_test.py output here -->
 
 ## 5. Threshold Recommendation
-* Chosen operating threshold: 0.42. False "reliable" notifications erode rider trust more than false alarms. Operating at 0.42 elevates recall on late buses to 78.4% with a 28.1% false alarm rate.
-* Threshold trade-offs:
-  - Threshold 0.38: Recall 84.1%, Precision 58.2%, Flags 52.0% of trips.
-  - Threshold 0.42 (Recommended): Recall 78.4%, Precision 62.1%, Flags 46.5% of trips.
-  - Threshold 0.50 (Default): Recall 68.2%, Precision 64.5%, Flags 38.2% of trips.
+* Chosen operating threshold: 0.42 (`PULSE_THRESHOLD` default in the API). False "reliable" notifications erode rider trust more than false alarms, so the operating point sits below 0.50 to favor recall on late buses.
+* Threshold trade-offs on the test set: <!-- from evaluate_test.py output: 0.38 / 0.42 / 0.50 -->
 
 ## 6. Reproducibility
-* Git commit: HEAD
-* DVC versions: train.parquet.dvc (8a7c2b3d), val.parquet.dvc (9b8c3d4e), test.parquet.dvc (1a2b3c4d), models/latenet.pt.dvc (e7d6c5b4).
-* MLflow experiment: pulse-latenet. Registered model version: pulse-latenet Version 1 (Production stage).
-* Exact reproduction command: dvc pull && python src/train.py --config configs/final.yaml
-* Measured latency: 4.2 ms on CPU (meets the <200 ms service target).
+* Training git commit: `6c41c2c8ca04ca85d43368409573a398124f7e80` (LateNet runs); baselines `5192f8213a1ec7d2f3a8de4777fda29f64a45a47`.
+* MLflow run IDs and full parameters: `mlflow_runs.csv`. Final run: `d3a8218d40654ffb861d7504a12f8b9c`, config `configs/final.yaml`.
+* Exact reproduction command: `dvc pull && python src/train.py --config configs/final.yaml`
+* Measured serving latency: 13.85 ms median round-trip, p95 15.05 ms (container, T420).
 
 ## 7. Limitations & Next Steps
-* Limitations: Model relies on static schedules without real-time GPS feeds or weather telemetry.
-* 5-minute late definition: Changing the definition of late from 3 to 5 minutes would reduce positive labels from ~44% to ~24%, shifting class balance and requiring higher precision thresholds.
-* Next steps: Ingest real-time weather API signals and vehicle headway variance.
+* Limitations: static schedules only — no real-time GPS or weather. Validation AUC 0.764 is the ceiling of schedule-only features.
+* Next steps: real-time headway variance and weather signals.

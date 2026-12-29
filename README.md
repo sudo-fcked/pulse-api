@@ -232,9 +232,9 @@ CI (`.github/workflows/ci.yml`) runs two jobs on every push and pull
 request: `test` (flake8, pytest against the real checkpoint) and
 `plan` (needs `test`; `tofu fmt -check`, init, validate, plan with a
 placeholder key). Red run (deliberately broken test, plan job skipped):
-https://github.com/sudo-fcked/pulse-api/actions/runs/49163919580
+https://github.com/sudo-fcked/pulse-api/actions/runs/52599028996
 Green run:
-https://github.com/sudo-fcked/pulse-api/actions/runs/49163618635
+https://github.com/sudo-fcked/pulse-api/actions/runs/52599210251
 
 ### Mobile copy (variables and outputs)
 
