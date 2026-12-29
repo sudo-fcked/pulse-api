@@ -31,11 +31,19 @@ LateNet runs (all batch 256, git commit `6c41c2c8`):
 
 ## 4. Final Evaluation (held-out test set)
 * Validation (from MLflow, `latenet_final`): AUC-ROC 0.7638, PR-AUC 0.7530, val loss 0.5848.
-* Test set: <!-- paste evaluate_test.py output here -->
+* Test set (served checkpoint `models/latenet.pt`, 95,329 params, evaluated with `evaluate_test.py`): 1,172,789 rows, late-rate 0.4332, **AUC-ROC 0.7349, PR-AUC 0.6721**. Test AUC sits below validation (0.7638) — schedule-only features generalize a bit worse to the held-out period than to validation, which is the honest ceiling of static schedule features without real-time signals.
 
 ## 5. Threshold Recommendation
 * Chosen operating threshold: 0.42 (`PULSE_THRESHOLD` default in the API). False "reliable" notifications erode rider trust more than false alarms, so the operating point sits below 0.50 to favor recall on late buses.
-* Threshold trade-offs on the test set: <!-- from evaluate_test.py output: 0.38 / 0.42 / 0.50 -->
+* Threshold trade-offs on the test set (1,172,789 rows):
+
+  | Threshold | Accuracy | Precision | Recall | Flagged late | TN | FP | FN | TP |
+  |---|---|---|---|---|---|---|---|---|
+  | 0.38 | 0.6449 | 0.5644 | 0.7894 | 60.6% | 355,186 | 309,517 | 106,982 | 401,104 |
+  | **0.42** | **0.6608** | **0.5868** | **0.7332** | **54.1%** | **402,384** | **262,319** | **135,544** | **372,542** |
+  | 0.50 | 0.6785 | 0.6358 | 0.6037 | 41.1% | 488,976 | 175,727 | 201,373 | 306,713 |
+
+  At 0.42 the model catches 73.3% of actually-late buses while flagging 54.1% of trips; dropping to 0.38 buys recall (78.9%) at the cost of flagging 60.6% of everything, and 0.50 trades recall down to 60.4% for precision. 0.42 is the balance point for rider-facing alerts.
 
 ## 6. Reproducibility
 * Training git commit: `6c41c2c8ca04ca85d43368409573a398124f7e80` (LateNet runs); baselines `5192f8213a1ec7d2f3a8de4777fda29f64a45a47`.
