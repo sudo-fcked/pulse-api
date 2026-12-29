@@ -105,3 +105,7 @@ def test_scheduled_time_calendar_features():
     assert row["day_of_week"] == 1
     assert row["hour"] == 8
     assert row["minute_of_day"] == 8 * 60 + 10
+
+
+def test_ci_red_evidence():
+    assert False, "deliberate red run for CI evidence"
